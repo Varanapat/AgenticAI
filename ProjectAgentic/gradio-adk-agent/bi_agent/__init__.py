@@ -11,15 +11,7 @@ from bi_agent.agent import (
     root_runner,
     # Individual agents
     bi_unified_agent,
-    text_to_sql_agent,
-    text_to_sql_runner,
-    sql_executor_agent,
-    data_formatter_agent,
-    visualization_agent,
-    explanation_agent,
-    visual_expla_agent,
-    # Pipelines
-    # Constants
+    insight_agent,
     GEMINI_MODEL
 )
 
@@ -30,17 +22,8 @@ __all__ = [
     # Root agent (required for ADK web)
     'root_agent',
     'root_runner',
-    # Individual agents
-    'visual_expla_agent',
     'bi_unified_agent',
-    'text_to_sql_agent',
-    'text_to_sql_runner',
-    'sql_executor_agent',
-    'data_formatter_agent',
-    'visualization_agent',
-    'explanation_agent',
-    # Pipelines
-    # Constants
+    'insight_agent',
     'GEMINI_MODEL',
     # Services and Tools
     'BIService',
