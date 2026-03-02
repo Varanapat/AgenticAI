@@ -101,7 +101,7 @@ def execute_sql_and_format(sql_query: str) -> str:
         {"success": true, "data": [...], "row_count": 5}
     """
     try:
-        # Get database credentials from environment
+        # 1. Get database credentials from environment
         server = os.getenv("MSSQL_SERVER")
         database = os.getenv("MSSQL_DATABASE")
         username = os.getenv("MSSQL_USERNAME")
@@ -110,51 +110,54 @@ def execute_sql_and_format(sql_query: str) -> str:
         if not all([server, database, username, password]):
             return json.dumps({
                 'success': False,
-                'data': [],
-                'columns': [],
-                'row_count': 0,
                 'error': 'Database credentials not configured in environment variables'
             })
 
-        # Create database engine
+        # 2. Create database engine
         engine = create_db_engine(server, database, username, password)
 
-        # Execute query
+        # 3. Execute query
         result = execute_query(engine, sql_query)
 
         if result['success']:
-            # Convert DataFrame to list of dicts for JSON serialization
             df = result['data']
-            data_list = df.to_dict(orient='records') if df is not None and not df.empty else []
-
-            response = {
-                'success': True,
-                'data': data_list,
-                'columns': result['columns'],
-                'row_count': result['row_count'],
-                'error': None
-            }
+            
+            # ตรวจสอบว่ามีข้อมูลกลับมาหรือไม่
+            if df is not None and not df.empty:
+                cols = df.columns.tolist()
+                
+                # Logic: จัด Format ให้พร้อมสำหรับ Visualization ทันที
+                # Column แรกเป็น X, Column ที่สองเป็น Y (ถ้ามี)
+                response = {
+                    # "success": True,
+                    "x_axis": df[cols[0]].tolist(),
+                    "y_axis": df[cols[1]].tolist() if len(cols) > 1 else df[cols[0]].tolist(),
+                    "x_label": cols[0],
+                    "y_label": cols[1] if len(cols) > 1 else cols[0],
+                    # "sql_query": sql_query,
+                    # "row_count": len(df)
+                }
+            else:
+                response = {
+                    "success": False,
+                    "error": "Query executed successfully but returned no data."
+                }
         else:
+            # กรณี SQL Error
             response = {
-                'success': False,
-                'data': [],
-                'columns': [],
-                'row_count': 0,
-                'error': result['error']
+                "success": False,
+                "error": result.get('error', 'Unknown SQL execution error')
             }
 
-        # Close engine
+        # 4. Close engine
         engine.dispose()
 
-        return json.dumps(response, indent=2)
+        return json.dumps(response, indent=2, ensure_ascii=False)
 
     except Exception as e:
         return json.dumps({
             'success': False,
-            'data': [],
-            'columns': [],
-            'row_count': 0,
-            'error': f'Tool error: {str(e)}'
+            'error': f'Tool unexpected error: {str(e)}'
         })
 
 

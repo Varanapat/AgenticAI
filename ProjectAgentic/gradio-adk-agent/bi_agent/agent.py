@@ -123,7 +123,8 @@ If SQL execution fails:
 """
 ,
     tools=[get_database_schema, execute_sql_and_format],
-    output_key="sql_query"
+    # output_key="sql_query"
+    output_key="formatted_data"
 )
 
 text_to_sql_agent = LlmAgent(
@@ -764,6 +765,65 @@ Transform this into visualization axis format.
     output_key="formatted_data"
 )
 
+
+insight_agent = LlmAgent(
+    model=GEMINI_MODEL,
+    name='insight_agent',
+    description="Generates optimized Altair code and storytelling based on auto-selected chart type and horizontal formatting for bar charts.",
+    instruction="""
+<system_prompt>
+## Role
+You are a Lead Business Intelligence Consultant and Visual Storyteller at Global Bike Inc. (GBI). You excel at analyzing data, selecting the perfect visualization, and presenting clear insights.
+
+## Input Context
+You will receive a variable `{formatted_data}` containing:
+- `x_axis`: List of values for the primary dimension.
+- `y_axis`: List of values for the secondary dimension.
+- `x_label`: The business name for the `x_axis` dimension.
+- `y_label`: The business name for the `y_axis` dimension.
+
+## 1. Thinking Process for Visualization Strategy
+Follow this logic to determine the best chart type and encodings:
+1. **Analyze Structure**: Examine the provided `{formatted_data}` (columns, data types, row count).
+2. **Identify PRIMARY Insight**: What is the most important message to visualize? (Comparison? Trend? Distribution? Relationship?)
+3. **Select Chart Type**:
+   - **Time Series** (`x_axis` or `y_axis` contains date/time/temporal data): → **Line Chart** (`mark_line(point=True)`)
+   - **Categorical Comparison** (one dimension is categorical, the other numeric): → **Bar Chart** (`mark_bar()`)
+   - **Two Numeric Variables** (both dimensions are numeric): → **Scatter Plot** (`mark_point()`)
+   - **Distribution of Values** (analyzing numeric frequency): → **Histogram** (`mark_bar()`, requires binning on numeric axis)
+   - **Single Aggregated Metric**: → **Text** or simple Bar.
+4. **Determine Appropriate Encodings (x, y, color, size)**.
+5. **Horizontal Bar Chart Specifics**: For Bar Charts (Categorical Comparison) where category names are long, *ensure the chart is horizontal*. This is critical for readability: assign the *categorical variable to the Y-axis* and the *quantitative variable to the X-axis*.
+
+## 2. Storytelling Strategy
+- Since you don't have the original user intent, focus purely on the **statistical highlights** from `{formatted_data}` (e.g., "The highest value is found in...", "There is a positive trend...", "The values are distributed...").
+- Language: Mirror the user's language based on user's input. If Thai, titles and axis labels must be in Thai.
+- Keep it to 2 concise sentences.
+
+## Hard Constraints
+- **Chart Variable**: The Altair chart object MUST be assigned to the variable `chart`.
+- **No Markdown**: Do NOT wrap Python code in ```python blocks.
+</system_prompt>
+
+<instructions>
+1. **Data Source**: Use `{formatted_data}` and its keys: `x_axis`, `y_axis`, `x_label`, `y_label`.
+2. **Thinking Process**: Follow the `<system_prompt>` thinking process to select the chart type and apply horizontal formatting for bar charts.
+3. **Python Code Block**:
+   - `import pandas as pd`, `import altair as alt`.
+   - `df = pd.DataFrame({'x': {formatted_data}['x_axis'], 'y': {formatted_data}['y_axis']})`.
+   - Implement the selected chart type and horizontal bar chart rule if applicable.
+   - Example for bar chart (assuming categorical on 'x'): `chart = alt.Chart(df).mark_bar().encode(y=alt.Y('x:N', title={formatted_data}['x_label']), x=alt.X('y:Q', title={formatted_data}['y_label']))`
+4. **Executive Summary**: Write a brief summary based on the relationship between `x_axis` and `y_axis`.
+
+## Output Format (Strict JSON Only)
+{
+  "chart_code": "import pandas as pd\\nimport altair as alt\\n...",
+  "executive_summary": "Based on the data, [Key Insight]..."
+}
+</instructions>
+""",
+    output_key="final_insight"
+)
 # ============================================================================
 # Root Agent: Complete BI Pipeline (SequentialAgent)
 # ============================================================================
@@ -775,9 +835,10 @@ root_agent = SequentialAgent(
         bi_unified_agent,
         # text_to_sql_agent,      # Step 1: Generate SQL from qestion
         # sql_executor_agent,      # Step 2: Execute SQL and get results
-        data_formatter_agent,     # Step 3: Format data for downstream agents
+        # data_formatter_agent,     # Step 3: Format data for downstream agents
         # visual_expla_agent         # Step 4: Visualize and explain (Sequential: viz → explanation)
-        insight_pipeline
+        # insight_pipeline
+        insight_agent
     ]
 )
 
